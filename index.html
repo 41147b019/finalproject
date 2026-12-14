@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CampusFlow｜大學生活儀表板</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-header">
+      <div class="brand-area">
+        <button id="btn-lang-toggle" class="lang-toggle-btn" type="button" data-i18n-title="langSwitchLabel" aria-label="切換中英文 / Switch Language">
+          <span class="lang-globe" aria-hidden="true">🌐</span>
+          <span class="lang-opt active" data-lang-opt="zh">中文</span>
+          <span class="lang-sep">/</span>
+          <span class="lang-opt" data-lang-opt="en">EN</span>
+        </button>
+
+        <div class="brand-logo" aria-hidden="true">CF</div>
+        <div>
+          <h1 class="brand-title" data-i18n="appTitle">CampusFlow</h1>
+          <p class="brand-subtitle" data-i18n="appSubtitle">課表・DDL 行事曆・學分與 GPA 整合助手</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-load-demo" class="btn btn-ghost btn-sm" data-i18n="btnDemo" data-i18n-title="btnDemoTitle">
+          載入範例資料
+        </button>
+        <button id="btn-export-json" class="btn btn-ghost btn-sm" data-i18n="btnExport" data-i18n-title="btnExportTitle">
+          匯出備份
+        </button>
+        <label class="btn btn-ghost btn-sm import-label" data-i18n-title="btnImportTitle">
+          <span data-i18n="btnImport">匯入備份</span>
+          <input id="input-import-json" type="file" accept="application/json" hidden />
+        </label>
+        <button id="btn-reset-data" class="btn btn-ghost btn-sm text-danger" data-i18n="btnReset" data-i18n-title="btnResetTitle">
+          清空資料
+        </button>
+        <button id="btn-theme-toggle" class="btn btn-icon" aria-label="切換深淺色主題" data-i18n-title="btnThemeTitle">
+          <span id="theme-icon">🌙</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Live Campus Banner -->
+    <section class="live-banner" aria-label="今日即時概覽">
+      <div class="live-card live-card-primary">
+        <div class="live-badge" data-i18n="liveRadarBadge">即時課堂雷達</div>
+        <div id="live-next-class" class="live-main-text">...</div>
+        <div id="live-next-meta" class="live-sub-text"></div>
+      </div>
+
+      <div class="live-card">
+        <div class="live-label" data-i18n="liveDdlLabel">急迫 DDL 提醒</div>
+        <div id="live-ddl-summary" class="live-main-text">...</div>
+        <div id="live-ddl-meta" class="live-sub-text"></div>
+      </div>
+
+      <div class="live-card">
+        <div class="live-label" data-i18n="liveGpaLabel">本學期學分 ＆ 預估 GPA</div>
+        <div id="live-gpa-summary" class="live-main-text">--</div>
+        <div id="live-gpa-meta" class="live-sub-text"></div>
+      </div>
+    </section>
+
+    <!-- Main Navigation Tabs -->
+    <nav class="main-tabs" role="tablist" aria-label="主要功能切換">
+      <button class="tab-btn active" role="tab" aria-selected="true" data-tab="timetable">
+        <span class="tab-icon">📅</span>
+        <span data-i18n="tabTimetable">互動式課表 ＆ 教室查詢</span>
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="ddl">
+        <span class="tab-icon">⏰</span>
+        <span data-i18n="tabDdl">DDL 看板 ＆ 行事曆</span>
+        <span id="tab-ddl-badge" class="tab-badge" hidden>0</span>
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="gpa">
+        <span class="tab-icon">🎓</span>
+        <span data-i18n="tabGpa">學分門檻 ＆ GPA 試算</span>
+      </button>
+    </nav>
+
+    <!-- Tab Panels -->
+    <main class="main-content">
+      <!-- ==================== TAB 1: TIMETABLE ==================== -->
+      <section id="panel-timetable" class="tab-panel active" role="tabpanel">
+        <div class="panel-toolbar">
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input
+              id="timetable-search"
+              type="search"
+              data-i18n-placeholder="searchPlaceholder"
+              placeholder="快速查詢課名、教室大樓（如：資電館）、教授..."
+              autocomplete="off"
+            />
+          </div>
+
+          <div class="toolbar-right">
+            <label class="toggle-chip">
+              <input id="toggle-saturday" type="checkbox" />
+              <span data-i18n="showSaturday">顯示週六</span>
+            </label>
+            <button id="btn-add-course" class="btn btn-primary" data-i18n="btnAddCourse">
+              ＋ 新增課程
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Room / Building Filter Chips -->
+        <div id="quick-room-chips" class="quick-chips-bar" aria-label="教室大樓快速篩選"></div>
+
+        <!-- Timetable Grid -->
+        <div class="card timetable-card">
+          <div class="timetable-scroll">
+            <table class="timetable-grid" id="timetable-table">
+              <!-- Rendered by js/timetable.js -->
+            </table>
+          </div>
+        </div>
+
+        <!-- Course Quick List -->
+        <div class="section-header-row">
+          <h2 class="section-title" data-i18n="courseListTitle">本學期修課清單（點擊可記筆記／查看評分標準）</h2>
+          <span id="course-count-label" class="muted-text"></span>
+        </div>
+        <div id="course-cards-list" class="course-cards-grid"></div>
+      </section>
+
+      <!-- ==================== TAB 2: DDL TRACKER & CALENDAR ==================== -->
+      <section id="panel-ddl" class="tab-panel" role="tabpanel" hidden>
+        <div class="panel-toolbar">
+          <div class="ddl-view-switch" role="group" aria-label="DDL 檢視模式">
+            <button id="btn-ddl-board" class="switch-btn active" data-view="board" data-i18n="ddlBoardBtn">📋 緊急程度看板</button>
+            <button id="btn-ddl-calendar" class="switch-btn" data-view="calendar" data-i18n="ddlCalBtn">🗓️ 月曆檢視</button>
+          </div>
+
+          <div class="toolbar-right">
+            <select id="ddl-filter-course" class="select-input" aria-label="依課程篩選">
+              <option value="all">全部課程</option>
+            </select>
+            <select id="ddl-filter-tag" class="select-input" aria-label="依提醒標籤篩選">
+              <option value="all" data-i18n="allTagsFilter">全部標籤</option>
+              <option value="分組報告">分組報告</option>
+              <option value="個人作業">個人作業</option>
+              <option value="需上台">需上台</option>
+              <option value="期中考試">期中考試</option>
+              <option value="期末考試">期末考試</option>
+              <option value="小考">小考</option>
+            </select>
+            <button id="btn-add-ddl" class="btn btn-primary" data-i18n="btnAddDdl">
+              ＋ 新增 DDL
+            </button>
+          </div>
+        </div>
+
+        <!-- Overall DDL Progress Bar -->
+        <div class="card progress-overview-card">
+          <div class="progress-header">
+            <div>
+              <strong data-i18n="ddlProgressTitle">任務完成總進度</strong>
+              <span id="ddl-progress-text" class="muted-text">0 / 0</span>
+            </div>
+            <span id="ddl-progress-pct" class="progress-pct">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="ddl-progress-fill" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Board View -->
+        <div id="ddl-board-view" class="ddl-board-container"></div>
+
+        <!-- Calendar View -->
+        <div id="ddl-calendar-view" class="ddl-calendar-container" hidden>
+          <div class="card calendar-card">
+            <div class="calendar-header">
+              <div class="calendar-nav">
+                <button id="cal-prev-month" class="btn btn-ghost btn-sm" data-i18n="calPrevMonth">‹ 上個月</button>
+                <h3 id="cal-month-title" class="cal-title">2026 年 12 月</h3>
+                <button id="cal-next-month" class="btn btn-ghost btn-sm" data-i18n="calNextMonth">下個月 ›</button>
+              </div>
+              <button id="cal-today" class="btn btn-ghost btn-sm" data-i18n="calToday">回到今天</button>
+            </div>
+            <div id="calendar-grid" class="calendar-grid"></div>
+          </div>
+          <div id="calendar-day-detail" class="card calendar-detail-card"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: CREDITS & GPA ==================== -->
+      <section id="panel-gpa" class="tab-panel" role="tabpanel" hidden>
+        <div class="gpa-top-grid">
+          <!-- GPA Summary & Scale Card -->
+          <div class="card gpa-hero-card">
+            <div class="gpa-hero-header">
+              <div>
+                <h2 class="section-title" data-i18n="gpaTitle">學期 ＆ 累積 GPA 即時試算</h2>
+                <p class="muted-text" data-i18n="gpaSubtitle">自動同步課表學分，調整預估等第即時看結果</p>
+              </div>
+              <div class="gpa-scale-switch">
+                <label class="muted-text" for="gpa-scale-select" data-i18n="gpaScaleLabel">計分制：</label>
+                <select id="gpa-scale-select" class="select-input">
+                  <option value="4.5" data-i18n="gpaScale45">4.5 制（A+ = 4.5）</option>
+                  <option value="4.3" data-i18n="gpaScale43">4.3 制（A+ = 4.3）</option>
+                  <option value="4.0" data-i18n="gpaScale40">4.0 制（A+/A = 4.0）</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="gpa-metrics-row">
+              <div class="metric-box highlight">
+                <span class="metric-label" data-i18n="metricTermGpa">本學期預估 GPA</span>
+                <strong id="gpa-term-value" class="metric-value">0.00</strong>
+                <span id="gpa-term-credits" class="metric-sub">--</span>
+              </div>
+              <div class="metric-box">
+                <span class="metric-label" data-i18n="metricCumGpa">預估總累積 GPA</span>
+                <strong id="gpa-cum-value" class="metric-value">0.00</strong>
+                <span id="gpa-cum-credits" class="metric-sub">--</span>
+              </div>
+              <div class="metric-box">
+                <span class="metric-label" data-i18n="metricGradProgress">畢業總學分進度</span>
+                <strong id="grad-total-pct" class="metric-value">0%</strong>
+                <span id="grad-total-gap" class="metric-sub">--</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Prior GPA & Graduation Threshold Settings -->
+          <div class="card grad-settings-card">
+            <div class="card-header-inline">
+              <h2 class="section-title" data-i18n="gradSettingsTitle">歷年成績與畢業門檻設定</h2>
+              <span class="muted-text" data-i18n="gradSettingsSubtitle">可依各系規定調整</span>
+            </div>
+            <div class="settings-form-grid">
+              <div class="form-field">
+                <label for="prior-gpa-input" data-i18n="labelPriorGpa">歷年累積 GPA</label>
+                <input id="prior-gpa-input" type="number" min="0" max="4.5" step="0.01" />
+              </div>
+              <div class="form-field">
+                <label for="grad-target-total" data-i18n="labelTargetTotal">畢業總學分門檻</label>
+                <input id="grad-target-total" type="number" min="0" step="1" />
+              </div>
+              <div class="form-field">
+                <label for="prior-req-credits" data-i18n="labelPriorReq">已修完「必修」學分</label>
+                <input id="prior-req-credits" type="number" min="0" step="1" />
+              </div>
+              <div class="form-field">
+                <label for="grad-target-req" data-i18n="labelTargetReq">「必修」畢業門檻</label>
+                <input id="grad-target-req" type="number" min="0" step="1" />
+              </div>
+              <div class="form-field">
+                <label for="prior-elec-credits" data-i18n="labelPriorElec">已修完「選修」學分</label>
+                <input id="prior-elec-credits" type="number" min="0" step="1" />
+              </div>
+              <div class="form-field">
+                <label for="grad-target-elec" data-i18n="labelTargetElec">「選修」畢業門檻</label>
+                <input id="grad-target-elec" type="number" min="0" step="1" />
+              </div>
+              <div class="form-field">
+                <label for="prior-gen-credits" data-i18n="labelPriorGen">已修完「通識」學分</label>
+                <input id="prior-gen-credits" type="number" min="0" step="1" />
+              </div>
+              <div class="form-field">
+                <label for="grad-target-gen" data-i18n="labelTargetGen">「通識」畢業門檻</label>
+                <input id="grad-target-gen" type="number" min="0" step="1" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Credit Category Progress Bars -->
+        <div class="card">
+          <h2 class="section-title" data-i18n="creditBarsTitle">分類學分進度與差額統計（已修 ＋ 本學期修讀中）</h2>
+          <div id="credit-bars-container" class="credit-bars-grid"></div>
+        </div>
+
+        <!-- Semester Course Grade Simulator Table -->
+        <div class="card">
+          <div class="card-header-inline">
+            <div>
+              <h2 class="section-title" data-i18n="simTableTitle">本學期各科預估成績試算表</h2>
+              <p class="muted-text" data-i18n="simTableSubtitle">可直接輸入百分制分數（自動換算等第）或選擇等第；設定為「不計入」可排除通過/不通過課程</p>
+            </div>
+            <button id="btn-add-sim-course" class="btn btn-ghost btn-sm" data-i18n="btnAddSimCourse">＋ 新增試算假設課程</button>
+          </div>
+          <div class="table-responsive">
+            <table class="gpa-table">
+              <thead>
+                <tr>
+                  <th data-i18n="thCourse">課程名稱</th>
+                  <th data-i18n="thCategory">類別</th>
+                  <th data-i18n="thCredits">學分</th>
+                  <th data-i18n="thScore">預估分數 (0–100)</th>
+                  <th data-i18n="thGrade">預估等第</th>
+                  <th data-i18n="thGp">積點 (GP)</th>
+                  <th data-i18n="thAction">操作</th>
+                </tr>
+              </thead>
+              <tbody id="gpa-courses-tbody"></tbody>
+            </table>
+          </div>
+
+          <details class="grade-ref-details">
+            <summary data-i18n="gradeRefSummary">查看等第與百分制／積點換算對照表</summary>
+            <div id="grade-reference-table" class="grade-ref-grid"></div>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span data-i18n="footerText">CampusFlow — 資料儲存在本機瀏覽器 localStorage，支援離線使用與 GitHub Pages 靜態部署。</span>
+    </footer>
+  </div>
+
+  <!-- ==================== MODAL: COURSE DETAIL / EDIT / NOTES ==================== -->
+  <div id="course-modal" class="modal-backdrop" hidden>
+    <div class="modal-dialog modal-lg" role="dialog" aria-modal="true" aria-labelledby="course-modal-title">
+      <div class="modal-header">
+        <h3 id="course-modal-title">課程詳情與筆記</h3>
+        <button class="btn-close" data-close-modal="course-modal" aria-label="關閉">✕</button>
+      </div>
+      <form id="course-form" class="modal-body">
+        <input type="hidden" id="course-id" />
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="course-name" data-i18n="labelCourseName">課程名稱 *</label>
+            <input id="course-name" type="text" required data-i18n-placeholder="phCourseName" placeholder="例如：資料結構與演算法" />
+          </div>
+          <div class="form-field">
+            <label for="course-prof" data-i18n="labelCourseProf">授課教授</label>
+            <input id="course-prof" type="text" data-i18n-placeholder="phCourseProf" placeholder="例如：陳明志 教授" />
+          </div>
+          <div class="form-field">
+            <label for="course-category" data-i18n="labelCourseCat">學分類別</label>
+            <select id="course-category">
+              <option value="必修">必修</option>
+              <option value="選修">選修</option>
+              <option value="通識">通識</option>
+              <option value="其他">其他</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="course-credits" data-i18n="labelCourseCredits">學分數 *</label>
+            <input id="course-credits" type="number" min="0" max="10" step="0.5" required value="3" />
+          </div>
+          <div class="form-field">
+            <label for="course-building" data-i18n="labelCourseBuilding">教學大樓</label>
+            <input id="course-building" type="text" data-i18n-placeholder="phCourseBuilding" placeholder="例如：資電館" />
+          </div>
+          <div class="form-field">
+            <label for="course-room" data-i18n="labelCourseRoom">教室編號</label>
+            <input id="course-room" type="text" data-i18n-placeholder="phCourseRoom" placeholder="例如：302" />
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label data-i18n="labelCourseColor">課程代表色</label>
+          <div id="course-color-picker" class="color-picker-row"></div>
+        </div>
+
+        <div class="form-field">
+          <div class="field-header-row">
+            <label data-i18n="labelCourseSlots">上課時段 *</label>
+            <button type="button" id="btn-add-slot" class="btn btn-ghost btn-xs" data-i18n="btnAddSlot">＋ 增加時段</button>
+          </div>
+          <div id="course-slots-list" class="slots-editor-list"></div>
+        </div>
+
+        <div class="form-field">
+          <label for="course-grading" data-i18n="labelCourseGrading">評分標準</label>
+          <textarea id="course-grading" rows="2" data-i18n-placeholder="phCourseGrading" placeholder="例如：期中考 30% / 期末考 35% / 作業 25% / 出席 10%"></textarea>
+        </div>
+
+        <div class="form-field">
+          <label for="course-notes" data-i18n="labelCourseNotes">課程筆記 ＆ 重要提醒</label>
+          <textarea id="course-notes" rows="4" data-i18n-placeholder="phCourseNotes" placeholder="記錄老師規定的點名方式、參考書目、期中重點..."></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <div class="modal-footer-left">
+            <button type="button" id="btn-delete-course" class="btn btn-danger-outline" data-i18n="btnDeleteCourse" hidden>刪除課程</button>
+            <button type="button" id="btn-course-quick-ddl" class="btn btn-ghost" data-i18n="btnQuickDdl" hidden>＋ 新增此課 DDL</button>
+          </div>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-ghost" data-close-modal="course-modal" data-i18n="btnCancel">取消</button>
+            <button type="submit" class="btn btn-primary" data-i18n="btnSaveCourse">儲存課程</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: DDL ADD / EDIT ==================== -->
+  <div id="ddl-modal" class="modal-backdrop" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="ddl-modal-title">
+      <div class="modal-header">
+        <h3 id="ddl-modal-title">新增作業／考試 DDL</h3>
+        <button class="btn-close" data-close-modal="ddl-modal" aria-label="關閉">✕</button>
+      </div>
+      <form id="ddl-form" class="modal-body">
+        <input type="hidden" id="ddl-id" />
+        <div class="form-field">
+          <label for="ddl-title" data-i18n="labelDdlTitle">任務標題 *</label>
+          <input id="ddl-title" type="text" required data-i18n-placeholder="phDdlTitle" placeholder="例如：期末專題簡報繳交" />
+        </div>
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="ddl-course" data-i18n="labelDdlCourse">所屬課程</label>
+            <select id="ddl-course"></select>
+          </div>
+          <div class="form-field">
+            <label for="ddl-due" data-i18n="labelDdlDue">截止日期與時間 *</label>
+            <input id="ddl-due" type="datetime-local" required />
+          </div>
+        </div>
+        <div class="form-field">
+          <label data-i18n="labelDdlTags">提醒標籤（可複選）</label>
+          <div id="ddl-tags-picker" class="tag-picker-grid">
+            <label class="tag-check"><input type="checkbox" value="個人作業" /><span data-tag-key="個人作業">個人作業</span></label>
+            <label class="tag-check"><input type="checkbox" value="分組報告" /><span data-tag-key="分組報告">分組報告</span></label>
+            <label class="tag-check"><input type="checkbox" value="需上台" /><span data-tag-key="需上台">需上台</span></label>
+            <label class="tag-check"><input type="checkbox" value="期中考試" /><span data-tag-key="期中考試">期中考試</span></label>
+            <label class="tag-check"><input type="checkbox" value="期末考試" /><span data-tag-key="期末考試">期末考試</span></label>
+            <label class="tag-check"><input type="checkbox" value="小考" /><span data-tag-key="小考">小考</span></label>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="ddl-note" data-i18n="labelDdlNote">備註／繳交方式</label>
+          <textarea id="ddl-note" rows="3" data-i18n-placeholder="phDdlNote" placeholder="例如：上傳 PDF 到數位學習平台，組長負責統整"></textarea>
+        </div>
+        <div class="modal-footer">
+          <div class="modal-footer-left">
+            <button type="button" id="btn-delete-ddl" class="btn btn-danger-outline" data-i18n="btnDeleteDdl" hidden>刪除 DDL</button>
+          </div>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-ghost" data-close-modal="ddl-modal" data-i18n="btnCancel">取消</button>
+            <button type="submit" class="btn btn-primary" data-i18n="btnSaveDdl">儲存 DDL</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/timetable.js"></script>
+  <script src="js/ddl.js"></script>
+  <script src="js/gpa.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
