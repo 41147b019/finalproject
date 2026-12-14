@@ -38,29 +38,3 @@
 │   └── app.js          # 主控制器、頁籤切換、JSON 匯出／匯入
 └── README.md
 ```
-
-## 本機預覽
-
-直接雙擊開啟 `index.html`，或在專案資料夾執行簡易靜態伺服器：
-
-```bash
-python3 -m http.server 8080
-```
-
-接著在瀏覽器開啟 `http://localhost:8080`。
-
-## 部署到 GitHub Pages 步驟
-
-1. 在 GitHub 建立一個新的公開（Public）Repository（例如 `campus-flow`）。
-2. 將本專案檔案上傳或 Push 到 `main` 分支：
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial commit: CampusFlow college dashboard"
-   git branch -M main
-   git remote add origin https://github.com/<你的帳號>/<你的Repository名稱>.git
-   git push -u origin main
-   ```
-3. 進入 GitHub Repository 的 **Settings → Pages**。
-4. 在 **Build and deployment → Source** 選擇 `Deploy from a branch`，Branch 選 `main`、資料夾選 `/ (root)`，點擊 **Save**。
-5. 等待約 1～2 分鐘，頁面頂端會顯示專屬網址 `https://<你的帳號>.github.io/<你的Repository名稱>/`。
